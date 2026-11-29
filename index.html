@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compiler Construction Visualizer — Python Edition (v3)</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">CC</div>
+      <div>
+        <h1>Compiler Construction Interactive Visualizer</h1>
+        <p class="subtitle">FIRST / FOLLOW • Synchronized LL(1) • Animated OPP Video Mode • English / Roman English / Urdu Voice</p>
+      </div>
+    </div>
+    <div class="controls">
+      <label class="lang-box">
+        <span>Language:</span>
+        <select id="langSelect" onchange="onLanguageChange()">
+          <option value="en">English</option>
+          <option value="roman">Roman English</option>
+          <option value="ur">اردو (Urdu)</option>
+        </select>
+      </label>
+      <button id="voiceToggleBtn" class="btn btn-voice" onclick="toggleVoice()">🔊 Voice Narrator: OFF</button>
+      <button class="btn btn-secondary" onclick="switchTab('guide')">📘 Beginner's Guide</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="ll1" onclick="switchTab('ll1')">1. Grammar, FIRST/FOLLOW & Synchronized LL(1)</button>
+    <button class="tab" data-tab="opp" onclick="switchTab('opp')">2. Animated OPP (Video Mode)</button>
+    <button class="tab" data-tab="guide" onclick="switchTab('guide')">3. Beginner's Concept Guide</button>
+  </nav>
+
+  <!-- TAB 1: LL(1) VISUALIZER -->
+  <main id="tab-ll1" class="tab-panel active">
+    <section class="card">
+      <div class="card-header">
+        <h2>Section 01 — Context-Free Grammar (CFG) & Input Loader</h2>
+        <div class="preset-group">
+          <button class="chip" onclick="loadPreset('expr')">Preset: Arithmetic Expr</button>
+          <button class="chip" onclick="loadPreset('ifelse')">Preset: If-Else</button>
+          <button class="chip" onclick="loadPreset('parens')">Preset: Balanced Parens</button>
+          <button class="chip warn" onclick="loadPreset('leftrec')">Preset: Left Recursion Demo</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="grammarInput"><strong>Productions</strong> (separate tokens with spaces, use <code>ε</code> or <code>epsilon</code>):</label>
+          <textarea id="grammarInput" rows="6">E -> T E'
+E' -> + T E' | ε
+T -> F T'
+T' -> * F T' | ε
+F -> ( E ) | id</textarea>
+        </div>
+        <div class="input-side">
+          <label for="tokenInput"><strong>Input Token String to Parse</strong> (space-separated tokens):</label>
+          <input type="text" id="tokenInput" value="id + id * id" />
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="analyzeGrammar()">⚡ Load Grammar & Build Visualizer</button>
+            <button class="btn btn-secondary" onclick="speakCurrentStep('ll1', true)">🗣️ Speak Current Step</button>
+          </div>
+          <div id="warningBox" class="warning-box hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Section 02 — Automated FIRST & FOLLOW Sets</h2>
+        <span class="hint">Click any row to inspect & hear how its FIRST & FOLLOW sets were derived</span>
+      </div>
+      <div class="grid-2">
+        <div class="table-wrap">
+          <table id="ffTable">
+            <thead>
+              <tr>
+                <th>Non-Terminal</th>
+                <th>FIRST(X)</th>
+                <th>FOLLOW(X)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="explanation-card" id="ffExplanationBox">
+          <h3>Derivation Inspector</h3>
+          <p>Click any Non-Terminal row on the left to see step-by-step rules explaining its FIRST and FOLLOW sets.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Section 03 — Synchronized LL(1) Table & Animated Parsing Visualizer</h2>
+        <div class="playback-bar">
+          <button class="btn btn-secondary" onclick="resetParse()">⏮ Reset</button>
+          <button class="btn btn-secondary" onclick="prevStep()">◀ Prev</button>
+          <button class="btn btn-primary" id="playBtn" onclick="togglePlay()">▶ Auto-Play</button>
+          <button class="btn btn-secondary" onclick="nextStep()">Next ▶</button>
+        </div>
+      </div>
+
+      <div id="liveBanner" class="live-banner">Ready — Click <strong>Next</strong> or <strong>Auto-Play</strong> to watch synchronized table lookup, stack push/pop animations, and tree growth.</div>
+
+      <div class="sync-grid">
+        <div class="sub-panel">
+          <h3>LL(1) Parsing Table <code>M[Non-Terminal, Lookahead]</code></h3>
+          <div class="table-wrap">
+            <table id="ll1Table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sub-panel">
+          <h3>Parser Stack (Live Push / Pop Activity)</h3>
+          <div class="stack-delta-bar">
+            <span class="delta-badge pop-badge">⬇ POPPED: <code id="ll1PoppedDisplay">—</code></span>
+            <span class="delta-badge push-badge">⬆ PUSHED: <code id="ll1PushedDisplay">—</code></span>
+          </div>
+          <div class="stack-stage">
+            <div class="stack-pointer">TOP OF STACK ⬇</div>
+            <div id="stackContainer" class="stack-container"></div>
+            <div class="stack-base">BOTTOM ($)</div>
+          </div>
+          <div class="input-tape-box">
+            <strong>Remaining Input:</strong> <span id="remainingInputDisplay" class="tape"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sync-grid bottom-row">
+        <div class="sub-panel">
+          <h3>Live Growing Parse Tree (SVG)</h3>
+          <div class="tree-viewport">
+            <svg id="parseTreeSvg" width="100%" height="340" viewBox="0 0 760 340"></svg>
+          </div>
+        </div>
+        <div class="sub-panel">
+          <h3>Step-by-Step Execution Trace</h3>
+          <div id="traceList" class="trace-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 2: ANIMATED OPERATOR PRECEDENCE PARSING (VIDEO MODE) -->
+  <main id="tab-opp" class="tab-panel">
+    <section class="card">
+      <div class="card-header">
+        <h2>Operator Precedence Parsing (OPP) — Video-Like Shift/Reduce Animation</h2>
+        <div class="playback-bar">
+          <button class="btn btn-secondary" onclick="oppReset()">⏮ Reset</button>
+          <button class="btn btn-secondary" onclick="oppPrev()">◀ Prev</button>
+          <button class="btn btn-primary" id="oppPlayBtn" onclick="toggleOppPlay()">▶ Play Video</button>
+          <button class="btn btn-secondary" onclick="oppNext()">Next ▶</button>
+          <select id="oppSpeedSelect" class="speed-select" title="Animation Speed">
+            <option value="2200">0.75x (Slow)</option>
+            <option value="1600" selected>1.0x (Normal)</option>
+            <option value="1000">1.5x (Fast)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-bottom: 14px; align-items: center;">
+        <input type="text" id="oppInput" value="id + id * id" style="max-width: 320px; margin-top: 0;" />
+        <button class="btn btn-primary" onclick="runOpp()">🎬 Load & Animate OPP</button>
+        <button class="btn btn-secondary" onclick="speakCurrentStep('opp', true)">🗣️ Speak Step</button>
+      </div>
+
+      <div class="video-scrubber-wrap">
+        <span id="oppTimeLabel" class="time-badge">Frame 0 / 0</span>
+        <input type="range" id="oppScrubber" min="0" max="0" value="0" oninput="scrubOpp(this.value)" />
+      </div>
+
+      <div id="oppBanner" class="live-banner">Enter an expression like <code>id + id * id</code> or <code>( id + id ) * id</code> and click <strong>Play Video</strong>.</div>
+
+      <div class="stack-delta-bar" style="margin-bottom: 14px;">
+        <span class="delta-badge pop-badge">⬇ HANDLE POPPED: <code id="oppPoppedDisplay">—</code></span>
+        <span class="delta-badge push-badge">⬆ PUSHED TO STACK: <code id="oppPushedDisplay">—</code></span>
+      </div>
+
+      <div class="opp-video-stage">
+        <div class="stage-card">
+          <div class="stage-label">INCOMING INPUT TAPE</div>
+          <div id="oppInputTape" class="tape-strip"></div>
+        </div>
+        <div class="stage-card relation-card">
+          <div class="stage-label">PRECEDENCE CHECK</div>
+          <div id="oppRelationBadge" class="relation-badge">—</div>
+          <div id="oppActionBadge" class="action-badge">READY</div>
+        </div>
+        <div class="stage-card">
+          <div class="stage-label">STACK (LIVE PUSH / HANDLE POP)</div>
+          <div id="oppStackContainer" class="stack-container horizontal"></div>
+        </div>
+      </div>
+
+      <div class="sync-grid" style="margin-top: 18px;">
+        <div class="sub-panel">
+          <h3>Operator Precedence Relation Matrix (<code>&lt;·</code>, <code>=·</code>, <code>·&gt;</code>)</h3>
+          <div class="table-wrap">
+            <table id="oppMatrixTable"></table>
+          </div>
+        </div>
+        <div class="sub-panel">
+          <h3>OPP Step-by-Step Timeline Log</h3>
+          <div id="oppStepsLog" class="trace-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 3: BEGINNER'S CONCEPT GUIDE -->
+  <main id="tab-guide" class="tab-panel">
+    <section class="card guide-grid">
+      <div class="guide-card">
+        <h3>1. FIRST & FOLLOW Sets / فرسٹ اور فالو سیٹس</h3>
+        <p id="guide1Text"></p>
+        <button class="btn btn-secondary" onclick="speakText(document.getElementById('guide1Text').innerText, true)">🔊 Listen to Explanation</button>
+      </div>
+      <div class="guide-card">
+        <h3>2. LL(1) Parsing / ایل ایل ون پارسنگ</h3>
+        <p id="guide2Text"></p>
+        <button class="btn btn-secondary" onclick="speakText(document.getElementById('guide2Text').innerText, true)">🔊 Listen to Explanation</button>
+      </div>
+      <div class="guide-card">
+        <h3>3. Operator Precedence Parsing (OPP) / آپریٹر پریسیڈنس پارسنگ</h3>
+        <p id="guide3Text"></p>
+        <button class="btn btn-secondary" onclick="speakText(document.getElementById('guide3Text').innerText, true)">🔊 Listen to Explanation</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

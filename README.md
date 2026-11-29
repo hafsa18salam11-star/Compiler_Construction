@@ -1,1 +1,1 @@
-A Compiler Construction Visualizer that demonstrates FIRST and FOLLOW sets, LL(1) parsing table generation, step-by-step parsing, and Operator Precedence Parsing (OPP) through an interactive graphical interface built with Python and Tkinter.
+A Compiler Construction Visualizer that demonstrates FIRST and FOLLOW sets, LL(1) parsing table generation, step-by-step parsing, and Operator Precedence Parsing (OPP) through an interactive graphical interface.
